@@ -2,7 +2,17 @@ import { google } from "googleapis";
 import type { PersistedLead } from "@/lib/validators/lead";
 
 function getPrivateKey() {
-  return process.env.GOOGLE_PRIVATE_KEY?.replace(/\\n/g, "\n");
+  const privateKey = process.env.GOOGLE_PRIVATE_KEY;
+
+  if (!privateKey) {
+    return undefined;
+  }
+
+  return privateKey
+    .trim()
+    .replace(/^["']|["']$/g, "")
+    .replace(/\\n/g, "\n")
+    .replace(/\r\n/g, "\n");
 }
 
 export async function syncLeadToGoogleSheets(lead: PersistedLead) {
