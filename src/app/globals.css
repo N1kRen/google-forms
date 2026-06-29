@@ -16,7 +16,8 @@
 }
 
 body {
-  background: var(--background);
+  background:
+    linear-gradient(180deg, #f8fdff 0%, #ffffff 46%, #f7fcff 100%);
   color: var(--foreground);
   font-family: Inter, "Segoe UI", Roboto, "Noto Sans", Arial, system-ui, sans-serif;
 }

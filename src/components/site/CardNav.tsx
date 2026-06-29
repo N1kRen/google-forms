@@ -1,171 +1,133 @@
 "use client";
 
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
-import gsap from "gsap";
-import { ArrowUpRight } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import Link from "next/link";
-import { localeLabels, localizedPath, locales, type Locale } from "@/i18n/config";
+import { usePathname } from "next/navigation";
+import { useState } from "react";
 import type { SiteContent } from "@/content/site";
+import { localeLabels, localizedPath, locales, type Locale } from "@/i18n/config";
 
 type CardNavProps = {
   locale: Locale;
   content: SiteContent;
 };
 
+function localeHref(targetLocale: Locale, pathname: string | null) {
+  if (!pathname) return localizedPath(targetLocale);
+
+  const parts = pathname.split("/").filter(Boolean);
+  const [, ...rest] = parts;
+  const suffix = rest.length ? `/${rest.join("/")}` : "";
+
+  return `/${targetLocale}${suffix}`;
+}
+
 export default function CardNav({ locale, content }: CardNavProps) {
-  const [isHamburgerOpen, setIsHamburgerOpen] = useState(false);
-  const [isExpanded, setIsExpanded] = useState(false);
-  const navRef = useRef<HTMLDivElement | null>(null);
-  const cardsRef = useRef<HTMLDivElement[]>([]);
-  const timelineRef = useRef<gsap.core.Timeline | null>(null);
-
-  const cards = [
-    {
-      label: content.services.eyebrow,
-      bgColor: "#e5f8ff",
-      textColor: "#083344",
-      links: content.nav.slice(0, 2).map((item) => ({ ...item, href: localizedPath(locale, item.href) })),
-    },
-    {
-      label: content.common.language,
-      bgColor: "#f8fafc",
-      textColor: "#0f172a",
-      links: locales.map((item) => ({ label: localeLabels[item], href: localizedPath(item), ariaLabel: item })),
-    },
-    {
-      label: content.common.appointment,
-      bgColor: "#083344",
-      textColor: "#ffffff",
-      links: [{ label: content.conversion.cta, href: localizedPath(locale, "/contact") }],
-    },
-  ];
-
-  const calculateHeight = useCallback(() => {
-    const nav = navRef.current;
-    if (!nav) return 292;
-    const isMobile = window.matchMedia("(max-width: 768px)").matches;
-    if (!isMobile) return 260;
-
-    const contentElement = nav.querySelector(".card-nav-content") as HTMLElement | null;
-    if (!contentElement) return 292;
-
-    const previous = {
-      visibility: contentElement.style.visibility,
-      pointerEvents: contentElement.style.pointerEvents,
-      position: contentElement.style.position,
-      height: contentElement.style.height,
-    };
-
-    contentElement.style.visibility = "visible";
-    contentElement.style.pointerEvents = "auto";
-    contentElement.style.position = "static";
-    contentElement.style.height = "auto";
-    const height = 60 + contentElement.scrollHeight + 16;
-    Object.assign(contentElement.style, previous);
-    return height;
-  }, []);
-
-  const createTimeline = useCallback(() => {
-    const nav = navRef.current;
-    if (!nav) return null;
-
-    gsap.set(nav, { height: 60, overflow: "hidden" });
-    gsap.set(cardsRef.current, { y: 36, opacity: 0 });
-
-    const timeline = gsap.timeline({ paused: true });
-    timeline.to(nav, { height: calculateHeight, duration: 0.34, ease: "power3.out" });
-    timeline.to(cardsRef.current, { y: 0, opacity: 1, duration: 0.34, ease: "power3.out", stagger: 0.06 }, "-=0.08");
-    return timeline;
-  }, [calculateHeight]);
-
-  useLayoutEffect(() => {
-    const timeline = createTimeline();
-    timelineRef.current = timeline;
-    return () => {
-      timeline?.kill();
-      timelineRef.current = null;
-    };
-  }, [createTimeline, locale]);
-
-  const toggleMenu = () => {
-    const timeline = timelineRef.current;
-    if (!timeline) return;
-
-    if (!isExpanded) {
-      setIsHamburgerOpen(true);
-      setIsExpanded(true);
-      timeline.play(0);
-      return;
-    }
-
-    setIsHamburgerOpen(false);
-    timeline.eventCallback("onReverseComplete", () => setIsExpanded(false));
-    timeline.reverse();
-  };
+  const [open, setOpen] = useState(false);
+  const pathname = usePathname();
+  const navItems = content.nav.map((item) => ({
+    ...item,
+    href: localizedPath(locale, item.href),
+  }));
 
   return (
-    <div className="fixed left-1/2 top-4 z-50 w-[calc(100%-1.5rem)] max-w-5xl -translate-x-1/2 md:top-6">
-      <nav
-        ref={navRef}
-        className="relative block h-[60px] overflow-hidden rounded-[8px] border border-cyan-950/10 bg-white/92 shadow-[0_18px_60px_rgba(8,47,73,0.12)] backdrop-blur-xl"
-        aria-label="Primary navigation"
-      >
-        <div className="absolute inset-x-0 top-0 z-10 flex h-[60px] items-center justify-between px-3">
-          <button
-            type="button"
-            onClick={toggleMenu}
-            className="flex h-11 w-11 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[8px] text-cyan-950 transition-colors hover:bg-cyan-50 focus:outline-none focus:ring-4 focus:ring-cyan-200"
-            aria-label={isExpanded ? "Close menu" : "Open menu"}
-            aria-expanded={isExpanded}
-          >
-            <span className={`h-0.5 w-7 bg-current transition-transform ${isHamburgerOpen ? "translate-y-1 rotate-45" : ""}`} />
-            <span className={`h-0.5 w-7 bg-current transition-transform ${isHamburgerOpen ? "-translate-y-1 -rotate-45" : ""}`} />
-          </button>
+    <header className="fixed inset-x-0 top-0 z-50 border-b border-cyan-950/10 bg-white/94 backdrop-blur-xl">
+      <nav className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 md:h-20 md:px-6" aria-label="Primary navigation">
+        <Link href={localizedPath(locale)} className="flex min-w-0 items-center gap-3 focus:outline-none focus:ring-4 focus:ring-cyan-200">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[8px] bg-cyan-950 text-sm font-semibold text-white">ND</span>
+          <span className="truncate text-base font-semibold text-cyan-950 md:text-lg">{content.common.clinicName}</span>
+        </Link>
 
-          <Link href={localizedPath(locale)} className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 font-semibold text-cyan-950">
-            {content.common.clinicName}
-          </Link>
+        <div className="hidden items-center gap-1 lg:flex">
+          {navItems.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className="rounded-[8px] px-3 py-2 text-sm font-semibold text-slate-600 transition-colors hover:bg-cyan-50 hover:text-cyan-950 focus:outline-none focus:ring-4 focus:ring-cyan-200"
+            >
+              {item.label}
+            </Link>
+          ))}
+        </div>
 
+        <div className="hidden items-center gap-3 md:flex">
+          <div className="flex items-center rounded-[8px] border border-cyan-950/10 bg-slate-50 p-1" aria-label={content.common.language}>
+            {locales.map((item) => (
+              <Link
+                key={item}
+                href={localeHref(item, pathname)}
+                className={`min-w-9 rounded-[6px] px-2 py-1.5 text-center text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-cyan-200 ${
+                  item === locale ? "bg-white text-cyan-950 shadow-sm" : "text-slate-500 hover:text-cyan-950"
+                }`}
+                aria-current={item === locale ? "page" : undefined}
+              >
+                {localeLabels[item]}
+              </Link>
+            ))}
+          </div>
           <Link
             href={localizedPath(locale, "/contact")}
-            className="hidden h-11 cursor-pointer items-center rounded-[8px] bg-cyan-950 px-4 text-sm font-semibold text-white transition-colors hover:bg-cyan-800 focus:outline-none focus:ring-4 focus:ring-cyan-200 md:inline-flex"
+            className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-[8px] bg-cyan-950 px-4 text-sm font-semibold text-white transition-colors hover:bg-cyan-800 focus:outline-none focus:ring-4 focus:ring-cyan-200"
           >
             {content.common.appointment}
           </Link>
         </div>
 
-        <div
-          className={`card-nav-content absolute inset-x-0 bottom-0 top-[60px] z-0 flex flex-col gap-2 p-2 md:flex-row ${
-            isExpanded ? "visible pointer-events-auto" : "invisible pointer-events-none"
-          }`}
-          aria-hidden={!isExpanded}
+        <button
+          type="button"
+          onClick={() => setOpen((value) => !value)}
+          className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-[8px] border border-cyan-950/10 bg-white text-cyan-950 transition-colors hover:bg-cyan-50 focus:outline-none focus:ring-4 focus:ring-cyan-200 lg:hidden"
+          aria-expanded={open}
+          aria-controls="mobile-navigation"
+          aria-label={open ? "Close menu" : "Open menu"}
         >
-          {cards.map((item, index) => (
-            <div
-              key={item.label}
-              ref={(element) => {
-                if (element) cardsRef.current[index] = element;
-              }}
-              className="flex min-h-[96px] flex-1 flex-col rounded-[8px] p-4"
-              style={{ backgroundColor: item.bgColor, color: item.textColor }}
-            >
-              <p className="text-lg font-semibold">{item.label}</p>
-              <div className="mt-auto flex flex-col gap-1.5">
-                {item.links.map((link) => (
-                  <Link
-                    key={`${item.label}-${link.href}-${link.label}`}
-                    href={link.href}
-                    className="inline-flex cursor-pointer items-center gap-2 text-sm font-medium transition-opacity hover:opacity-70 focus:outline-none focus:ring-2 focus:ring-cyan-300"
-                  >
-                    <ArrowUpRight size={16} aria-hidden="true" />
-                    {link.label}
-                  </Link>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
+          {open ? <X size={22} aria-hidden="true" /> : <Menu size={22} aria-hidden="true" />}
+        </button>
       </nav>
-    </div>
+
+      <div
+        id="mobile-navigation"
+        className={`border-t border-cyan-950/10 bg-white px-4 py-4 shadow-[0_18px_50px_rgba(8,47,73,0.10)] lg:hidden ${open ? "block" : "hidden"}`}
+      >
+        <div className="mx-auto grid max-w-7xl gap-4">
+          <div className="grid gap-1">
+            {navItems.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={() => setOpen(false)}
+                className="flex min-h-12 items-center rounded-[8px] px-3 text-base font-semibold text-cyan-950 transition-colors hover:bg-cyan-50 focus:outline-none focus:ring-4 focus:ring-cyan-200"
+              >
+                {item.label}
+              </Link>
+            ))}
+          </div>
+
+          <div className="flex items-center justify-between gap-3 border-t border-cyan-950/10 pt-4">
+            <div className="flex flex-wrap gap-2" aria-label={content.common.language}>
+              {locales.map((item) => (
+                <Link
+                  key={item}
+                  href={localeHref(item, pathname)}
+                  onClick={() => setOpen(false)}
+                  className={`min-h-10 min-w-11 rounded-[8px] border px-3 py-2 text-center text-sm font-semibold transition-colors focus:outline-none focus:ring-4 focus:ring-cyan-200 ${
+                    item === locale ? "border-cyan-950 bg-cyan-950 text-white" : "border-cyan-950/10 bg-white text-cyan-950 hover:bg-cyan-50"
+                  }`}
+                >
+                  {localeLabels[item]}
+                </Link>
+              ))}
+            </div>
+            <Link
+              href={localizedPath(locale, "/contact")}
+              onClick={() => setOpen(false)}
+              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-[8px] bg-cyan-950 px-4 text-sm font-semibold text-white transition-colors hover:bg-cyan-800 focus:outline-none focus:ring-4 focus:ring-cyan-200"
+            >
+              {content.common.appointment}
+            </Link>
+          </div>
+        </div>
+      </div>
+    </header>
   );
 }
